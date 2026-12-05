@@ -1,7 +1,6 @@
 #include "term.h"
 
 #include <cassert>
-#include <cctype>
 #include <map>
 
 TermPtr Term::variable(std::string name) {
@@ -30,19 +29,36 @@ public:
             if (atEnd()) {
                 break;
             }
-            problem.equations.push_back(parseEquation());
+            problem.sets.push_back(peekIs('{') ? parseSet() : parseEquation());
             skipSpaces();
             if (!atEnd() && !isSeparator(text[pos])) {
-                fail("expected ';' or newline between equations");
+                fail("expected ';' or newline between equations or sets");
             }
         }
-        if (problem.equations.empty()) {
-            fail("no equations given");
+        if (problem.sets.empty()) {
+            fail("no equations or sets given");
         }
         return problem;
     }
 
-    Equation parseEquation() {
+    // Parses {E1, ..., En} with n >= 2.
+    TermSet parseSet() {
+        std::size_t start = pos;
+        expect('{');
+        TermSet set;
+        do {
+            set.push_back(parseTerm());
+        } while (consume(','));
+        expect('}');
+
+        if (set.size() < 2) {
+            fail("a set needs at least two expressions to unify", start);
+        }
+        return set;
+    }
+
+    // Parses s = t as the set {s, t}.
+    TermSet parseEquation() {
         TermPtr lhs = parseTerm();
         expect('=');
         TermPtr rhs = parseTerm();
@@ -53,18 +69,24 @@ public:
         skipSpaces();
         std::size_t start = pos;
         std::string name = parseIdentifier();
+        bool hasArguments = consume('(');
 
-        if (std::isupper(static_cast<unsigned char>(name[0])) || name[0] == '_') {
-            skipSpaces();
-            if (peekIs('(')) {
-                fail("variable '" + name + "' cannot have arguments");
-            }
-            return Term::variable(std::move(name));
-        }
-
-        if (!consume('(')) {
-            checkArity(name, 0, start);
-            return Term::constant(std::move(name));
+        switch (symbolKind(name)) {
+            case Term::Kind::Variable:
+                if (hasArguments) {
+                    fail("variable '" + name + "' cannot have arguments (names starting with u-z are variables)", start);
+                }
+                return Term::variable(std::move(name));
+            case Term::Kind::Constant:
+                if (hasArguments) {
+                    fail("constant '" + name + "' cannot have arguments (names starting with a-e are constants)", start);
+                }
+                return Term::constant(std::move(name));
+            case Term::Kind::Function:
+                if (!hasArguments) {
+                    fail("function or predicate '" + name + "' needs arguments", start);
+                }
+                break;
         }
 
         std::vector<TermPtr> args;
@@ -93,7 +115,19 @@ private:
     static bool isSeparator(char c) { return c == ';' || c == '\n'; }
 
     static bool isIdentifierChar(char c) {
-        return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '\'';
+    }
+
+    // Classifies a name by its first character (see the naming convention in term.h).
+    static Term::Kind symbolKind(const std::string& name) {
+        char first = name[0];
+        if (first >= 'u' && first <= 'z') {
+            return Term::Kind::Variable;
+        }
+        if ((first >= 'a' && first <= 'e') || std::isdigit(static_cast<unsigned char>(first))) {
+            return Term::Kind::Constant;
+        }
+        return Term::Kind::Function;
     }
 
     void skipSpaces() {
@@ -126,12 +160,16 @@ private:
     }
 
     std::string parseIdentifier() {
+        if (atEnd()) {
+            fail("unexpected end of input, expected a term");
+        }
+        // Names start with a letter or digit; '_' and '\'' may only follow.
+        if (!std::isalnum(static_cast<unsigned char>(text[pos]))) {
+            fail("expected a term");
+        }
         std::size_t start = pos;
         while (!atEnd() && isIdentifierChar(text[pos])) {
             ++pos;
-        }
-        if (start == pos) {
-            fail(atEnd() ? "unexpected end of input, expected a term" : "expected a term");
         }
         return text.substr(start, pos - start);
     }
@@ -171,13 +209,6 @@ TermPtr parseTerm(const std::string& text) {
     return term;
 }
 
-Equation parseEquation(const std::string& text) {
-    Parser parser(text);
-    Equation equation = parser.parseEquation();
-    parser.expectEnd();
-    return equation;
-}
-
 UnificationProblem parseProblem(const std::string& text) {
     return Parser(text).parseProblem();
 }
@@ -197,6 +228,13 @@ std::string toString(const TermPtr& term) {
     return result;
 }
 
-std::string toString(const Equation& equation) {
-    return toString(equation.lhs) + " = " + toString(equation.rhs);
+std::string toString(const TermSet& set) {
+    std::string result = "{";
+    for (std::size_t i = 0; i < set.size(); ++i) {
+        if (i > 0) {
+            result += ", ";
+        }
+        result += toString(set[i]);
+    }
+    return result + "}";
 }

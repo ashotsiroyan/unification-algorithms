@@ -1,16 +1,16 @@
 #pragma once
 
-#include <memory>
-#include <stdexcept>
-#include <string>
 #include <vector>
 
 struct Term;
 using TermPtr = std::shared_ptr<const Term>;
 
-// uppercase letter or '_' are variables; other names are constants when
-// written without arguments and functions when written with them.
+// A first-order term, using the textbook naming convention:
+//   - names starting with u-z are variables:            x, y1, z'
+//   - names starting with a-e, and numbers, are constants: a, b2, 0
+//   - all other names are function or predicate symbols: f(x), P(x, a)
 // Only functions have arguments, and a function always has at least one.
+// Predicates are treated as function symbols, since they unify the same way.
 struct Term {
     enum class Kind { Variable, Constant, Function };
 
@@ -28,13 +28,13 @@ struct Term {
     static TermPtr function(std::string name, std::vector<TermPtr> args);
 };
 
-struct Equation {
-    TermPtr lhs;
-    TermPtr rhs;
-};
+// A set of terms that must all become equal. An equation s = t is the set {s, t}.
+using TermSet = std::vector<TermPtr>;
 
+// Shared input for all unification algorithms: every set must be unified,
+// all with the same substitution. Each set has at least two terms.
 struct UnificationProblem {
-    std::vector<Equation> equations;
+    std::vector<TermSet> sets;
 };
 
 class ParseError : public std::runtime_error {
@@ -43,15 +43,15 @@ public:
 };
 
 // Parsing. Syntax:
-//   term     := Variable | name | name '(' term (',' term)* ')'
+//   term     := variable | constant | name '(' term (',' term)* ')'
 //   equation := term '=' term
-//   problem  := equation ((';' | newline) equation)*
-// Each symbol must be used with a single arity throughout the input, so the
-// same name cannot be both a constant and a function.
+//   set      := '{' term ',' term (',' term)* '}'
+//   problem  := (equation | set) ((';' | newline) (equation | set))*
+// An equation s = t is stored as the set {s, t}.
+// Each function symbol must be used with a single arity throughout the input.
 // All functions throw ParseError on malformed input.
 TermPtr parseTerm(const std::string& text);
-Equation parseEquation(const std::string& text);
 UnificationProblem parseProblem(const std::string& text);
 
 std::string toString(const TermPtr& term);
-std::string toString(const Equation& equation);
+std::string toString(const TermSet& set);   // {t1, t2, ..., tn}
