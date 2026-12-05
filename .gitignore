@@ -1,9 +1,11 @@
 # macOS
 .DS_Store
 
-# Xcode user-specific state
+# Xcode project and tests (kept locally, not part of the C++ repository)
+*.xcodeproj/
+*.xcworkspace/
 xcuserdata/
-*.xcuserstate
+ParserTests/
 
 # Build output
 DerivedData/
