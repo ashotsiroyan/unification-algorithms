@@ -29,7 +29,20 @@ std::string trim(const std::string& text) {
     return text.substr(begin, end - begin + 1);
 }
 
-// Prints the prompt and reads one line. Returns nullopt at end of input.
+std::string toString(const Substitution& substitution) {
+    if (substitution.empty()) {
+        return "ε";
+    }
+    std::string result = "{";
+    for (const auto& [variable, term] : substitution) {
+        if (result.size() > 1) {
+            result += ", ";
+        }
+        result += ::toString(term) + "/" + variable;
+    }
+    return result + "}";
+}
+
 std::optional<std::string> readLine() {
     std::cout << "> " << std::flush;
     std::string line;
@@ -39,7 +52,6 @@ std::optional<std::string> readLine() {
     return trim(line);
 }
 
-// Asks until a valid menu number is entered. Returns nullopt at end of input.
 std::optional<Algorithm> readAlgorithm() {
     std::cout << "Choose a unification algorithm:\n";
     for (std::size_t i = 0; i < std::size(kAlgorithms); ++i) {
@@ -55,10 +67,6 @@ std::optional<Algorithm> readAlgorithm() {
     return std::nullopt;
 }
 
-// Reads equations and sets until an empty line or end of input.
-// Each line is checked as soon as it is entered, together with the lines
-// accepted so far (so arity mismatches across lines are caught too).
-// An invalid line is reported and dropped; the user can re-enter it.
 UnificationProblem readProblem() {
     std::cout << "\nEnter equations or sets of expressions to unify, e.g.\n"
                  "  f(x, a) = f(b, y)\n"
@@ -109,6 +117,22 @@ int main() {
         std::cout << "  " << toString(set) << "\n";
     }
 
-    // TODO: run the chosen algorithm and print the result once implemented.
+    UnificationResult result;
+    switch (*algorithm) {
+        case Algorithm::Robinson:
+            result = robinsonUnify(problem);
+            break;
+        case Algorithm::MartelliMontanari:
+        case Algorithm::PatersonWegman:
+            // TODO: run these once implemented.
+            std::cout << "\n" << algorithmName(*algorithm) << " is not implemented yet.\n";
+            return 0;
+    }
+
+    if (!result.success) {
+        std::cout << "\nNot unifiable: " << result.failureReason << "\n";
+        return 0;
+    }
+    std::cout << "\nMost general unifier: " << toString(result.unifier) << "\n";
     return 0;
 }
