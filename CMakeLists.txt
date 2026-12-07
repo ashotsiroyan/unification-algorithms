@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_executable(unification-algorithms
     unification-algorithms/main.cpp
     unification-algorithms/term.cpp
+    unification-algorithms/dag.cpp
     unification-algorithms/robinson.cpp
     unification-algorithms/martelli.cpp
     unification-algorithms/paterson.cpp

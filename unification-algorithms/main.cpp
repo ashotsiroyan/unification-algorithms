@@ -122,9 +122,11 @@ int main() {
         case Algorithm::Robinson:
             result = robinsonUnify(problem);
             break;
-        case Algorithm::MartelliMontanari:
         case Algorithm::PatersonWegman:
-            // TODO: run these once implemented.
+            result = patersonWegmanUnify(problem);
+            break;
+        case Algorithm::MartelliMontanari:
+            // TODO: run this once implemented.
             std::cout << "\n" << algorithmName(*algorithm) << " is not implemented yet.\n";
             return 0;
     }

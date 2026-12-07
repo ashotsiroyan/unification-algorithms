@@ -147,8 +147,7 @@ bool unifySet(const TermSet& set, Substitution& sigma, std::string& failureReaso
 
 } // namespace
 
-// Unifies the sets one after another: each set is unified under the substitution
-// found for the previous ones, so the final sigma unifies every set.
+// Unifies the sets one after another
 UnificationResult robinsonUnify(const UnificationProblem& problem) {
     UnificationResult result;
     for (const TermSet& set : problem.sets) {
